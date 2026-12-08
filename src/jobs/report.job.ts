@@ -3,31 +3,40 @@ import cron from "node-cron";
 import { generatePDFReport } from "../utils/generate-pdf.js";
 import { sendSensorReportEmail } from "../services/email.service.js";
 
-export function startReportSchedule() {
+// Generate and send one sensor report
+export async function runSensorReport() {
+  console.log("Starting sensor report...");
 
-  // Run every day at 8:00 AM
+  const sensorId = "SENSOR-001";
+
+  const recipient = process.env.REPORT_RECIPIENT;
+
+  if (!recipient) {
+    throw new Error("REPORT_RECIPIENT environment variable is missing.");
+  }
+
+  // Generate PDF
+  const filePath = await generatePDFReport(sensorId);
+
+  console.log("PDF generated:", filePath);
+
+  // Send PDF to client
+  await sendSensorReportEmail(
+    recipient,
+    filePath,
+    sensorId
+  );
+
+  console.log("Sensor report sent successfully.");
+}
+
+// Existing daily scheduler
+export function startReportSchedule() {
   cron.schedule(
     "0 8 * * *",
     async () => {
-      console.log("Starting scheduled sensor report...");
-
       try {
-        const sensorId = "SENSOR-001";
-
-        // Generate PDF
-        const filePath = await generatePDFReport(sensorId);
-
-        console.log("PDF generated:", filePath);
-
-        // Email PDF to client
-        await sendSensorReportEmail(
-          process.env.REPORT_RECIPIENT!,
-          filePath,
-          sensorId
-        );
-
-        console.log("Scheduled report sent successfully.");
-
+        await runSensorReport();
       } catch (error) {
         console.error("Scheduled report failed:", error);
       }
