@@ -19,9 +19,10 @@ export async function runSensorReport() {
 }
 
 // Run the report every three hours
+
 export function startReportSchedule() {
   cron.schedule(
-    "0 */3 * * *",
+    "*/15 * * * *",
     async () => {
       try {
         await runSensorReport();
@@ -34,5 +35,6 @@ export function startReportSchedule() {
     }
   );
 
-  console.log("Three-hour sensor report schedule started.");
+  console.log("15-minute sensor report schedule started.");
 }
+
