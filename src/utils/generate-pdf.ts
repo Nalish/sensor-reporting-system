@@ -3,10 +3,16 @@ import PDFDocument from "pdfkit";
 import fs from "fs";
 import path from "path";
 
-import { generateSensorReport } from "../services/report.service";
+import { getSensorReportData } from "../services/sensor-data.service";
 
 export async function generatePDFReport(): Promise<string> {
-  const report = await generateSensorReport();
+const endDate = new Date();
+
+const startDate = new Date(
+  endDate.getTime() - 24 * 60 * 60 * 1000
+);
+
+const report = await getSensorReportData(startDate, endDate);
 
   const reportsDirectory = path.join(process.cwd(), "reports");
 

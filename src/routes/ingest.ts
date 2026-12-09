@@ -1,5 +1,6 @@
 import { Router, json, Request, Response } from 'express';
 import { pool } from '../db';
+import { runMonthlyReports } from '../services/report.service';
 
 
 
@@ -45,6 +46,36 @@ function extractReadings(body: any): Reading[] {
   }
   return rows;
 }
+
+router.post("/reports/run", async (req: Request, res: Response) => {
+  if (!process.env.REPORT_KEY || req.get("x-api-key") !== process.env.REPORT_KEY) {
+    return res.sendStatus(401);
+  }
+
+  const month =
+    typeof req.query.month === "string" &&
+    /^\d{4}-(0[1-9]|1[0-2])$/.test(req.query.month)
+      ? req.query.month
+      : undefined;
+  const force = req.query.force === "1";
+
+  // wait=1: run now and return the results (for testing)
+  if (req.query.wait === "1") {
+    try {
+      return res.json(await runMonthlyReports(month, force));
+    } catch (err) {
+      console.error("REPORT RUN ERROR", err);
+      return res.sendStatus(500);
+    }
+  }
+
+  // Default (used by the scheduler): reply immediately, work in the background
+  res.status(202).json({ accepted: true });
+  runMonthlyReports(month, force)
+    .then((r) => console.log("REPORT RESULT", JSON.stringify(r)))
+    .catch((err) => console.error("REPORT RUN ERROR", err));
+});
+
 router.post('/ingest', json({ limit: '1mb' }), async (req: Request, res: Response) => {
   const keyOk = !!process.env.INGEST_KEY && req.get('x-api-key') === process.env.INGEST_KEY;
   console.log('INGEST REQUEST', new Date().toISOString(), 'keyOk=', keyOk, 'ip=', req.ip);

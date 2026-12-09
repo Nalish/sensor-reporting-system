@@ -26,6 +26,7 @@ export interface ColdroomSummary {
 }
 
 export interface SensorReportData {
+  reportGeneratedAt: any;
   startDate: Date;
   endDate: Date;
   summaries: ColdroomSummary[];
@@ -57,7 +58,7 @@ export async function getSensorReportData(
       received_at
     FROM readings
     WHERE date_iso_8601 >= $1
-      AND date_iso_8601 <= $2
+      AND date_iso_8601 < $2
       AND name = ANY($3::text[])
     ORDER BY name ASC, date_iso_8601 ASC;
   `;
@@ -75,7 +76,7 @@ export async function getSensorReportData(
       MAX(date_iso_8601) AS latest_reading_time
     FROM readings
     WHERE date_iso_8601 >= $1
-      AND date_iso_8601 <= $2
+      AND date_iso_8601 < $2
       AND name = ANY($3::text[])
     GROUP BY name;
   `;
@@ -134,10 +135,11 @@ export async function getSensorReportData(
     received_at: row.received_at,
   }));
 
-  return {
-    startDate,
-    endDate,
-    summaries,
-    readings,
-  };
+ return {
+  reportGeneratedAt: new Date(),
+  startDate,
+  endDate,
+  summaries,
+  readings,
+};
 }

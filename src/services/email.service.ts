@@ -1,42 +1,44 @@
 
-import path from "path";
-import { emailTransporter } from "../config/email.js";
+import { Resend } from "resend";
+import dotenv from "dotenv";
 
-export async function sendReportEmail(pdfPath: string): Promise<void> {
-  const recipient = process.env.REPORT_EMAIL;
+dotenv.config();
 
-  if (!recipient) {
-    throw new Error("REPORT_EMAIL is not configured.");
+const resend = new Resend(process.env.RESEND_API_KEY);
+
+export async function sendReportEmail(
+  recipient: string,
+  pdfBuffer: Buffer
+) {
+  try {
+    const { data, error } = await resend.emails.send({
+      from: "Sensor Reports <onboarding@resend.dev>",
+      to: recipient,
+      subject: "Daily Coldroom Sensor Report",
+      html: `
+        <h2>Coldroom Sensor Report</h2>
+        <p>Hello,</p>
+        <p>Please find attached the latest consolidated coldroom sensor report.</p>
+        <p>Regards,<br>Sensor Reporting System</p>
+      `,
+      attachments: [
+        {
+          filename: "coldroom-report.pdf",
+          content: pdfBuffer.toString("base64"),
+        },
+      ],
+    });
+
+    if (error) {
+      console.error("Resend email error:", error);
+      throw new Error(error.message);
+    }
+
+    console.log("Email sent successfully:", data?.id);
+
+    return data;
+  } catch (error) {
+    console.error("Failed to send report email:", error);
+    throw error;
   }
-
-  await emailTransporter.sendMail({
-    from: process.env.SMTP_USER,
-    to: recipient,
-    subject: "Sensor Monitoring Report - Three Coldrooms",
-    text: `
-Hello,
-
-Please find attached the latest sensor monitoring report.
-
-The report contains temperature readings and summaries for:
-
-- Pharma_Bulk
-- BCR_Animal_Health
-- Pharma
-
-The report was generated automatically by the Sensor Reporting System.
-
-Regards,
-Sensor Reporting System
-    `,
-    attachments: [
-      {
-        filename: path.basename(pdfPath),
-        path: pdfPath,
-        contentType: "application/pdf",
-      },
-    ],
-  });
-
-  console.log("Sensor report email sent successfully.");
 }
