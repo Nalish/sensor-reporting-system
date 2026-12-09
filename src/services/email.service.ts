@@ -1,39 +1,42 @@
 
+import path from "path";
 import { emailTransporter } from "../config/email.js";
-import fs from "fs";
 
-export async function sendSensorReportEmail(
-  recipient: string,
-  pdfFilePath: string,
-  sensorId: string
-): Promise<void> {
+export async function sendReportEmail(pdfPath: string): Promise<void> {
+  const recipient = process.env.REPORT_EMAIL;
 
-  // Verify the Gmail SMTP connection
-  await emailTransporter.verify();
+  if (!recipient) {
+    throw new Error("REPORT_EMAIL is not configured.");
+  }
 
-  // Send the email with the PDF attached
   await emailTransporter.sendMail({
     from: process.env.SMTP_USER,
     to: recipient,
-    subject: `Sensor Monitoring Report - ${sensorId}`,
+    subject: "Sensor Monitoring Report - Three Coldrooms",
     text: `
 Hello,
 
 Please find attached the latest sensor monitoring report.
 
-Sensor ID: ${sensorId}
+The report contains temperature readings and summaries for:
+
+- Pharma_Bulk
+- BCR_Animal_Health
+- Pharma
+
+The report was generated automatically by the Sensor Reporting System.
 
 Regards,
 Sensor Reporting System
     `,
     attachments: [
       {
-        filename: `${sensorId}-report.pdf`,
-        path: pdfFilePath,
-        contentType: "application/pdf"
-      }
-    ]
+        filename: path.basename(pdfPath),
+        path: pdfPath,
+        contentType: "application/pdf",
+      },
+    ],
   });
 
-  console.log(`Report successfully sent to ${recipient}`);
+  console.log("Sensor report email sent successfully.");
 }

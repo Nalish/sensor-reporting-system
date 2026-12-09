@@ -1,14 +1,24 @@
 
-import "dotenv/config";
-import { runSensorReport } from "./jobs/report.job.js";
+import { generatePDFReport } from "./utils/generate-pdf";
+import { sendReportEmail } from "./services/email.service.js";
 
-async function main() {
+async function runReport() {
   try {
-    await runSensorReport();
+    console.log("Generating sensor report...");
+
+    const filePath = await generatePDFReport();
+
+    console.log("PDF generated:", filePath);
+
+    console.log("Sending report email...");
+
+    await sendReportEmail(filePath);
+
+    console.log("REPORT PROCESS COMPLETED SUCCESSFULLY.");
   } catch (error) {
-    console.error("Sensor report execution failed:", error);
+    console.error("Report process failed:", error);
     process.exitCode = 1;
   }
 }
 
-main();
+runReport();

@@ -1,67 +1,35 @@
 
-import { getSensorReadings } from "./sensor-data.service.js";
+import {
+  getSensorReportData,
+  type SensorReportData,
+} from "./sensor-data.service.js";
 
-export interface SensorReport {
-  sensorId: string;
-  totalReadings: number;
-  minimumTemperature: number;
-  maximumTemperature: number;
-  averageTemperature: number;
-  normalReadings: number;
-  warningReadings: number;
-  criticalReadings: number;
-  unit: string;
+export interface SensorReport extends SensorReportData {
   reportGeneratedAt: Date;
 }
 
-export function generateSensorReport(
-  sensorId: string
-): SensorReport {
+/**
+ * Generate a sensor report for a selected timeframe.
+ *
+ * Defaults to the previous 3 hours when no dates are supplied.
+ */
+export async function generateSensorReport(
+  startDate?: Date,
+  endDate?: Date
+): Promise<SensorReport> {
+  const reportEndDate = endDate ?? new Date();
 
-  const readings = getSensorReadings().filter(
-    (reading) => reading.sensorId === sensorId
-  );
+  const reportStartDate =
+    startDate ??
+    new Date(reportEndDate.getTime() - 3 * 60 * 60 * 1000);
 
-  if (readings.length === 0) {
-    throw new Error(`No readings found for sensor ${sensorId}`);
-  }
-
-  const temperatures = readings.map(
-    (reading) => reading.temperature
-  );
-
-  const total = temperatures.reduce(
-    (sum, temperature) => sum + temperature,
-    0
+  const sensorData = await getSensorReportData(
+    reportStartDate,
+    reportEndDate
   );
 
   return {
-    sensorId,
-
-    totalReadings: readings.length,
-
-    minimumTemperature: Math.min(...temperatures),
-
-    maximumTemperature: Math.max(...temperatures),
-
-    averageTemperature: Number(
-      (total / temperatures.length).toFixed(2)
-    ),
-
-    normalReadings: readings.filter(
-      (reading) => reading.status === "NORMAL"
-    ).length,
-
-    warningReadings: readings.filter(
-      (reading) => reading.status === "WARNING"
-    ).length,
-
-    criticalReadings: readings.filter(
-      (reading) => reading.status === "CRITICAL"
-    ).length,
-
-    unit: readings[0].unit,
-
-    reportGeneratedAt: new Date()
+    ...sensorData,
+    reportGeneratedAt: new Date(),
   };
 }

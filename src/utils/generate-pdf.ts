@@ -3,132 +3,101 @@ import PDFDocument from "pdfkit";
 import fs from "fs";
 import path from "path";
 
-import { getSensorReadings } from "../services/sensor-data.service.js";
-import { generateSensorReport } from "../services/report.service.js";
+import { generateSensorReport } from "../services/report.service";
 
-export function generatePDFReport(sensorId: string): Promise<string> {
+export async function generatePDFReport(): Promise<string> {
+  const report = await generateSensorReport();
+
+  const reportsDirectory = path.join(process.cwd(), "reports");
+
+  if (!fs.existsSync(reportsDirectory)) {
+    fs.mkdirSync(reportsDirectory, { recursive: true });
+  }
+
+  const fileName = `sensor-report-${Date.now()}.pdf`;
+  const filePath = path.join(reportsDirectory, fileName);
+
   return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({
+      margin: 50,
+      size: "A4",
+    });
 
-    const readings = getSensorReadings().filter(
-      (reading) => reading.sensorId === sensorId
-    );
-
-    const report = generateSensorReport(sensorId);
-
-    const reportsDirectory = path.join(process.cwd(), "reports");
-
-    if (!fs.existsSync(reportsDirectory)) {
-      fs.mkdirSync(reportsDirectory, { recursive: true });
-    }
-
-    const fileName = `${sensorId}-${Date.now()}.pdf`;
-    const filePath = path.join(reportsDirectory, fileName);
-
-    const doc = new PDFDocument({ margin: 50 });
     const stream = fs.createWriteStream(filePath);
 
     stream.on("finish", () => resolve(filePath));
     stream.on("error", reject);
 
+    doc.on("error", reject);
+
     doc.pipe(stream);
 
     // Report heading
     doc
-      .fontSize(22)
+      .fontSize(20)
       .text("SENSOR MONITORING REPORT", { align: "center" });
 
     doc.moveDown();
 
-    doc
-      .fontSize(11)
-      .text(`Sensor ID: ${report.sensorId}`);
-
+    doc.fontSize(10);
     doc.text(`Generated: ${report.reportGeneratedAt.toLocaleString()}`);
-
-    doc.text(`Reporting Period: ${
-      readings[0].timestamp.toLocaleString()
-    } - ${
-      readings[readings.length - 1].timestamp.toLocaleString()
-    }`);
+    doc.text(`Reporting Period: ${report.startDate.toLocaleString()} - ${report.endDate.toLocaleString()}`);
 
     doc.moveDown();
 
-    // Statistics
-    doc.fontSize(15).text("Reading Summary");
-
+    // Coldroom summaries
+    doc.fontSize(16).text("Coldroom Summary");
     doc.moveDown(0.5);
 
-    doc.fontSize(11);
+    for (const summary of report.summaries) {
+      doc.fontSize(13).text(summary.coldroom);
+      doc.moveDown(0.3);
 
-    doc.text(`Total Readings: ${report.totalReadings}`);
+      doc.fontSize(10);
 
-    doc.text(
-      `Minimum Temperature: ${report.minimumTemperature} ${report.unit}`
-    );
+      doc.text(`Total Readings: ${summary.total_readings}`);
+      doc.text(`Minimum Temperature: ${summary.minimum_temperature ?? "N/A"} °C`);
+      doc.text(`Maximum Temperature: ${summary.maximum_temperature ?? "N/A"} °C`);
+      doc.text(`Average Temperature: ${summary.average_temperature ?? "N/A"} °C`);
+      doc.text(`Latest Temperature: ${summary.latest_temperature ?? "N/A"} °C`);
 
-    doc.text(
-      `Maximum Temperature: ${report.maximumTemperature} ${report.unit}`
-    );
+      doc.text(
+        `Latest Reading Time: ${
+          summary.latest_reading_time
+            ? new Date(summary.latest_reading_time).toLocaleString()
+            : "N/A"
+        }`
+      );
 
-    doc.text(
-      `Average Temperature: ${report.averageTemperature} ${report.unit}`
-    );
-
-    doc.moveDown();
-
-    // Status summary
-    doc.fontSize(15).text("Sensor Status Summary");
-
-    doc.moveDown(0.5);
-
-    doc.fontSize(11);
-
-    doc.text(`Normal Readings: ${report.normalReadings}`);
-    doc.text(`Warning Readings: ${report.warningReadings}`);
-    doc.text(`Critical Readings: ${report.criticalReadings}`);
-
-    doc.moveDown();
+      doc.moveDown();
+    }
 
     // Individual readings
-    doc.fontSize(15).text("Individual Sensor Readings");
+    doc.addPage();
 
-    doc.moveDown(0.5);
+    doc.fontSize(16).text("Individual Sensor Readings");
+    doc.moveDown();
 
-    doc.fontSize(10);
+    doc.fontSize(9);
 
-    doc.text("Timestamp", 50, doc.y, { continued: true });
-    doc.text("Temperature", 230, doc.y, { continued: true });
-    doc.text("Status", 390, doc.y);
+    for (const reading of report.readings) {
+      if (doc.y > 740) {
+        doc.addPage();
+        doc.fontSize(9);
+      }
 
-    doc.moveDown(0.5);
-
-    doc.moveTo(50, doc.y)
-      .lineTo(550, doc.y)
-      .stroke();
-
-    doc.moveDown(0.5);
-
-    readings.forEach((reading) => {
-      doc.text(reading.timestamp.toLocaleString(), 50, doc.y, {
-        continued: true
-      });
-
-      doc.text(`${reading.temperature} ${reading.unit}`, 230, doc.y, {
-        continued: true
-      });
-
-      doc.text(reading.status, 390, doc.y);
-
-      doc.moveDown(0.5);
-    });
+      doc.text(
+        `${reading.coldroom} | ${new Date(reading.reading_time).toLocaleString()} | ${reading.temperature.toFixed(2)} °C`
+      );
+    }
 
     // Footer
-    doc.moveDown(2);
+    doc.moveDown();
 
     doc
       .fontSize(9)
       .text("Generated automatically by Sensor Reporting System", {
-        align: "center"
+        align: "center",
       });
 
     doc.end();
