@@ -1,6 +1,10 @@
 import { Router, json, Request, Response } from 'express';
 import { pool } from '../db';
 
+
+
+const router = Router();
+
 type Reading = {
   server_name: string;
   name: string;
@@ -8,23 +12,28 @@ type Reading = {
   date_iso_8601: string;
 };
 
-
-
-const router = Router();
+function hexToText(hex: string): string {
+  return /^([0-9a-fA-F]{2})+$/.test(hex)
+    ? Buffer.from(hex, 'hex').toString('ascii').trim()
+    : '';
+}
 
 function extractReadings(body: any): Reading[] {
   const items = Array.isArray(body?.collection2_input1) ? body.collection2_input1 : [];
   const rows: Reading[] = [];
 
   for (const i of items) {
-    const rawStr = String(i?.raw_data ?? '').trim();
-    const data = Number(rawStr);
-    // "+0300" -> "+03:00" so Date parsing is reliable everywhere
+    // Prefer the decoded `data` field; fall back to decoding the hex `raw_data`
+    let valueStr = String(i?.data ?? '').trim();
+    if (valueStr === '') valueStr = hexToText(String(i?.raw_data ?? ''));
+
+    const data = Number(valueStr);
     const tsStr = String(i?.date_iso_8601 ?? '').replace(/([+-]\d{2})(\d{2})$/, '$1:$2');
     const ts = new Date(tsStr);
 
-    if (!i?.server_name || !i?.name || rawStr === '' || !Number.isFinite(data) || isNaN(ts.getTime())) {
-      continue; // skip bad rows rather than failing the whole batch
+    if (!i?.server_name || !i?.name || valueStr === '' || !Number.isFinite(data) || isNaN(ts.getTime())) {
+      console.warn('INGEST SKIPPED', JSON.stringify(i).slice(0, 300));
+      continue;
     }
 
     rows.push({
