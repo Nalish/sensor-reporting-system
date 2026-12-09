@@ -36,14 +36,17 @@ function extractReadings(body: any): Reading[] {
   }
   return rows;
 }
-
 router.post('/ingest', json({ limit: '1mb' }), async (req: Request, res: Response) => {
-  if (req.get('x-api-key') !== process.env.INGEST_KEY) {
+  const keyOk = !!process.env.INGEST_KEY && req.get('x-api-key') === process.env.INGEST_KEY;
+  console.log('INGEST REQUEST', new Date().toISOString(), 'keyOk=', keyOk, 'ip=', req.ip);
+
+  if (!keyOk) {
     return res.sendStatus(401);
   }
 
   try {
     const rows = extractReadings(req.body);
+    console.log('INGEST BODY', JSON.stringify(req.body).slice(0, 500));
 
     let inserted = 0;
     if (rows.length > 0) {
@@ -63,10 +66,11 @@ router.post('/ingest', json({ limit: '1mb' }), async (req: Request, res: Respons
     }
 
     const received = Array.isArray(req.body?.collection2_input1) ? req.body.collection2_input1.length : 0;
+    console.log('INGEST RESULT', { received, valid: rows.length, inserted });
     return res.status(200).json({ received, valid: rows.length, inserted });
   } catch (err) {
     console.error('INGEST ERROR', err);
-    return res.sendStatus(500); // tells the gateway to retry
+    return res.sendStatus(500);
   }
 });
 
